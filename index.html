@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="EliuBot - ¡Aventuras de Aprendizaje Educativas e Interactivas para Niños!">
+  <title>Las Aventuras de EliúBot 🤖🎮</title>
+  
+  <!-- Estilos Premium -->
+  <link rel="stylesheet" href="styles.css">
+  
+  <!-- React & ReactDOM UMD -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel Standalone para transpilar JSX en tiempo de ejecución -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- Lucide Icons Core CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Favicon Emoji -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
+</head>
+<body>
+
+  <!-- Elemento raíz de React -->
+  <div id="root"></div>
+
+  <!-- Script de la Aplicación -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // --- FALLBACK PARA WINDOW.STORAGE A LOCALSTORAGE ---
+    if (!window.storage) {
+      window.storage = {
+        get: async (key) => {
+          const val = localStorage.getItem(key);
+          return val !== null ? { value: val } : null;
+        },
+        set: async (key, val) => {
+          localStorage.setItem(key, val);
+        }
+      };
+    }
+
+    // --- COMPONENTE INTERMEDIO PARA ÍCONOS LUCIDE EN ENTORNO SIN BUNDLER ---
+    function Icon({ name, size = 24, color = 'currentColor', fill = 'none', className = '' }) {
+      const containerRef = useRef(null);
+
+      useEffect(() => {
+        if (window.lucide && containerRef.current) {
+          // Re-inyectamos el tag <i> para que Lucide lo reemplace por el SVG fresco
+          containerRef.current.innerHTML = `<i data-lucide="${name}"></i>`;
+          
+          window.lucide.createIcons({
+            attrs: {
+              style: `width: ${size}px; height: ${size}px; stroke: ${color}; fill: ${fill};`,
+              class: className
+            },
+            nameAttr: 'data-lucide'
+          });
+        }
+      }, [name, size, color, fill, className]);
+
+      return <span ref={containerRef} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}></span>;
+    }
+
+    // Adaptadores para mapear los íconos importados en el código original
+    const Mic = (props) => <Icon name="mic" {...props} />;
+    const Star = (props) => <Icon name="star" {...props} />;
+    const Trophy = (props) => <Icon name="trophy" {...props} />;
+    const Book = (props) => <Icon name="book" {...props} />;
+    const Calculator = (props) => <Icon name="calculator" {...props} />;
+    const Pencil = (props) => <Icon name="pencil" {...props} />;
+    const Sparkles = (props) => <Icon name="sparkles" {...props} />;
+    const Volume2 = (props) => <Icon name="volume-2" {...props} />;
+    const CheckCircle2 = (props) => <Icon name="check-circle" {...props} />;
+    const XCircle = (props) => <Icon name="x-circle" {...props} />;
+    const Flame = (props) => <Icon name="flame" {...props} />;
+
+    // --- CÓDIGO ORIGINAL DEL COMPONENTE DE USUARIO ---
+    function EliuBot() {
+      const [vista, setVista] = useState('inicio');
+      const [animo, setAnimo] = useState(null);
+      const [estrellas, setEstrellas] = useState(0);
+      const [racha, setRacha] = useState(0);
+      const [historial, setHistorial] = useState([]);
+      const [actividadActual, setActividadActual] = useState(null);
+      const [respuestaUsuario, setRespuestaUsuario] = useState('');
+      const [feedback, setFeedback] = useState(null);
+      const [escuchando, setEscuchando] = useState(false);
+      const [areasReforzar, setAreasReforzar] = useState([]);
+
+      useEffect(() => {
+        const cargar = async () => {
+          try {
+            const e = await window.storage.get('estrellas');
+            const r = await window.storage.get('racha');
+            const h = await window.storage.get('historial');
+            const a = await window.storage.get('areas_reforzar');
+            if (e) setEstrellas(parseInt(e.value));
+            if (r) setRacha(parseInt(r.value));
+            if (h) setHistorial(JSON.parse(h.value));
+            if (a) setAreasReforzar(JSON.parse(a.value));
+          } catch (err) {
+            console.log('Primera vez');
+          }
+        };
+        cargar();
+      }, []);
+
+      const guardar = async (key, valor) => {
+        try {
+          await window.storage.set(key, typeof valor === 'string' ? valor : JSON.stringify(valor));
+        } catch (err) {
+          console.error(err);
+        }
+      };
+
+      const actividades = {
+        matematica: {
+          nombre: 'Matemática',
+          libro: 'Supermatemáticos 1 - Página 56',
+          icono: Calculator,
+          color: '#FF6B9D',
+          preguntas: [
+            { pregunta: '¿Cuánto es 5 + 3?', opciones: ['7', '8', '9'], correcta: '8', pista: 'Cuenta con tus dedos: empieza en 5 y suma 3 más' },
+            { pregunta: '¿Qué número viene después del 12?', opciones: ['11', '13', '14'], correcta: '13', pista: 'Piensa en el orden cuando cuentas' },
+            { pregunta: '¿Cuántas decenas hay en el número 20?', opciones: ['1', '2', '3'], correcta: '2', pista: 'Una decena es un grupo de 10' }
+          ]
+        },
+        sonidos: {
+          nombre: 'Sonidos y Lectura',
+          libro: 'Jugando con los Sonidos 3 - Página 49',
+          icono: Volume2,
+          color: '#4ECDC4',
+          preguntas: [
+            { pregunta: '¿Con qué sonido empieza CASA?', opciones: ['K', 'C', 'S'], correcta: 'C', pista: 'Escucha el primer sonido al decir la palabra' },
+            { pregunta: '¿Cuántas sílabas tiene PELOTA?', opciones: ['2', '3', '4'], correcta: '3', pista: 'PE-LO-TA, aplaude cada parte' },
+            { pregunta: '¿Qué palabra empieza con CH?', opciones: ['Casa', 'Chala', 'Sapo'], correcta: 'Chala', pista: 'CH es un sonido especial, como en CHOCOLATE' }
+          ]
+        },
+        caligrafia: {
+          nombre: 'Caligrafía',
+          libro: 'Caligrafía 1° Básico - Página 75',
+          icono: Pencil,
+          color: '#FFD93D',
+          preguntas: [
+            { pregunta: '¿Cómo se escribe correctamente?', opciones: ['mama', 'Mamá', 'MAMA'], correcta: 'Mamá', pista: 'Los nombres importantes empiezan con mayúscula' }
+          ]
+        },
+        ciencias: {
+          nombre: 'Ciencias',
+          libro: 'Exploración del mundo',
+          icono: Sparkles,
+          color: '#95E1D3',
+          preguntas: [
+            { pregunta: '¿Qué necesitan las plantas para vivir?', opciones: ['Solo agua', 'Agua, sol y aire', 'Solo tierra'], correcta: 'Agua, sol y aire', pista: 'Piensa en lo que ves cuando cuidas una planta' },
+            { pregunta: '¿Cuál es un ser vivo?', opciones: ['Una piedra', 'Un perro', 'Una silla'], correcta: 'Un perro', pista: 'Los seres vivos crecen, comen y respiran' }
+          ]
+        },
+        historia: {
+          nombre: 'Historia y Geografía',
+          libro: 'Mi país Chile',
+          icono: Book,
+          color: '#C44569',
+          preguntas: [
+            { pregunta: '¿En qué país vives?', opciones: ['Chile', 'Perú', 'Argentina'], correcta: 'Chile', pista: 'Es el país largo al lado del océano Pacífico' },
+            { pregunta: '¿Qué hay al este de Chile?', opciones: ['El mar', 'La cordillera', 'El desierto'], correcta: 'La cordillera', pista: 'Son montañas muy altas con nieve' }
+          ]
+        }
+      };
+
+      const animos = [
+        { id: 'feliz', emoji: '😄', label: 'Feliz', color: '#FFD93D' },
+        { id: 'tranquilo', emoji: '😊', label: 'Tranquilo', color: '#4ECDC4' },
+        { id: 'cansado', emoji: '😴', label: 'Cansado', color: '#A8DADC' },
+        { id: 'triste', emoji: '😢', label: 'Triste', color: '#6C7B95' },
+        { id: 'enojado', emoji: '😤', label: 'Enojado', color: '#E63946' }
+      ];
+
+      const seleccionarAnimo = (a) => {
+        setAnimo(a);
+        guardar('ultimo_animo', a.id);
+        setVista('menu');
+      };
+
+      const iniciarActividad = (key) => {
+        const act = actividades[key];
+        setActividadActual({ ...act, key, preguntaIdx: 0 });
+        setVista('actividad');
+        setFeedback(null);
+        setRespuestaUsuario('');
+      };
+
+      const responder = (opcion) => {
+        const preg = actividadActual.preguntas[actividadActual.preguntaIdx];
+        const correcta = opcion === preg.correcta;
+
+        if (correcta) {
+          const ne = estrellas + 10;
+          const nr = racha + 1;
+          setEstrellas(ne);
+          setRacha(nr);
+          guardar('estrellas', ne.toString());
+          guardar('racha', nr.toString());
+          setFeedback({ tipo: 'correcto', mensaje: '¡Genial Eliú! ⭐', detalle: 'Lo lograste, sigue así.' });
+        } else {
+          setFeedback({ tipo: 'incorrecto', mensaje: 'Casi lo tienes', detalle: preg.pista, opcionCorrecta: preg.correcta });
+          const na = [...new Set([...areasReforzar, actividadActual.key])];
+          setAreasReforzar(na);
+          guardar('areas_reforzar', na);
+        }
+
+        const reg = {
+          fecha: new Date().toLocaleDateString('es-CL'),
+          hora: new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }),
+          area: actividadActual.nombre,
+          pregunta: preg.pregunta,
+          respuesta: opcion,
+          correcto: correcta
+        };
+        const nh = [reg, ...historial].slice(0, 50);
+        setHistorial(nh);
+        guardar('historial', nh);
+      };
+
+      const siguientePregunta = () => {
+        const sig = actividadActual.preguntaIdx + 1;
+        if (sig < actividadActual.preguntas.length) {
+          setActividadActual({ ...actividadActual, preguntaIdx: sig });
+          setFeedback(null);
+        } else {
+          setVista('completado');
+        }
+      };
+
+      const activarMicrofono = () => {
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+          alert('Tu navegador no tiene micrófono de voz disponible. Pídele ayuda a un adulto.');
+          return;
+        }
+        const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const rec = new R();
+        rec.lang = 'es-CL';
+        rec.continuous = false;
+        setEscuchando(true);
+        rec.onresult = (e) => {
+          setRespuestaUsuario(e.results[0][0].transcript);
+          setEscuchando(false);
+        };
+        rec.onerror = () => setEscuchando(false);
+        rec.onend = () => setEscuchando(false);
+        rec.start();
+      };
+
+      if (vista === 'inicio') {
+        return (
+          <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+            <div className="app-card" style={{ maxWidth: '600px', width: '100%', padding: '40px', textAlign: 'center' }}>
+              <div className="floating-mascot" style={{ fontSize: '80px', marginBottom: '20px' }}>🤖</div>
+              <h1 style={{ fontSize: '36px', color: 'var(--color-primary)', margin: '0 0 10px 0' }}>Las Aventuras de EliúBot</h1>
+              <p style={{ color: '#555', fontSize: '20px', marginBottom: '35px' }}>¡Hola Eliú! 👋</p>
+              <h2 style={{ color: 'var(--color-dark)', fontSize: '24px', marginBottom: '25px' }}>¿Cómo te sientes hoy?</h2>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))', gap: '15px', marginBottom: '25px' }}>
+                {animos.map(a => (
+                  <button key={a.id} className="btn-premium btn-interactive" onClick={() => seleccionarAnimo(a)} style={{ background: a.color, padding: '20px 10px', flexDirection: 'column', color: 'white', border: 'none' }}>
+                    <div style={{ fontSize: '40px', marginBottom: '5px' }}>{a.emoji}</div>
+                    <div style={{ fontWeight: 'bold', fontSize: '15px' }}>{a.label}</div>
+                  </button>
+                ))}
+              </div>
+              
+              {(estrellas > 0 || racha > 0) && (
+                <div style={{ marginTop: '20px', padding: '20px', background: 'rgba(255, 255, 255, 0.5)', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'space-around', border: '1px solid rgba(255,255,255,0.4)' }}>
+                  <div className="stat-bubble"><Star size={24} color="var(--color-yellow)" fill="var(--color-yellow)" /><span style={{ fontSize: '18px' }}>{estrellas} estrellas</span></div>
+                  <div className="stat-bubble"><Flame size={24} color="var(--color-orange)" fill="var(--color-orange)" /><span style={{ fontSize: '18px' }}>{racha} días</span></div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+
+      if (vista === 'menu') {
+        return (
+          <div style={{ minHeight: '100vh', padding: '30px 20px' }}>
+            <div style={{ maxWidth: '750px', margin: '0 auto' }}>
+              <div className="app-card" style={{ padding: '25px 30px', marginBottom: '25px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
+                <div>
+                  <div style={{ fontSize: '16px', color: '#555', fontWeight: '500' }}>¡Hola Eliú! {animo?.emoji}</div>
+                  <div style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--color-dark)', marginTop: '4px' }}>¿Qué aprendemos hoy?</div>
+                </div>
+                <div style={{ display: 'flex', gap: '15px' }}>
+                  <div className="stat-bubble"><Star size={26} color="var(--color-yellow)" fill="var(--color-yellow)" /><span>{estrellas}</span></div>
+                  <div className="stat-bubble"><Flame size={26} color="var(--color-orange)" fill="var(--color-orange)" /><span>{racha}</span></div>
+                </div>
+              </div>
+              
+              {areasReforzar.length > 0 && (
+                <div className="app-card" style={{ background: 'rgba(255, 229, 229, 0.8)', padding: '20px', marginBottom: '25px', border: '2px dashed #FF6B6B' }}>
+                  <div style={{ fontSize: '16px', color: '#C92A2A', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px' }}>💪 Para practicar más:</div>
+                  <div style={{ fontSize: '14px', color: '#555', marginTop: '6px', fontWeight: '500' }}>{areasReforzar.map(k => actividades[k]?.nombre).join(', ')}</div>
+                </div>
+              )}
+              
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '30px' }}>
+                {Object.entries(actividades).map(([key, act]) => {
+                  const Icono = act.icono;
+                  const necesita = areasReforzar.includes(key);
+                  return (
+                    <button key={key} className="activity-btn btn-interactive" onClick={() => iniciarActividad(key)} style={{ background: act.color, border: necesita ? '3px solid #FF6B6B' : 'none' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                        <Icono size={42} color="white" />
+                        {necesita && <div style={{ fontSize: '12px', background: 'rgba(255, 107, 107, 0.4)', color: 'white', padding: '6px 12px', borderRadius: '50px', fontWeight: 'bold', border: '1px solid white' }}>🎯 Reforzar</div>}
+                      </div>
+                      <div style={{ fontSize: '24px', fontWeight: 'bold', marginTop: '15px' }}>{act.nombre}</div>
+                      <div style={{ fontSize: '14px', opacity: 0.95, marginTop: '8px', fontWeight: '500' }}>{act.libro}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              
+              <div style={{ display: 'flex', gap: '15px' }}>
+                <button className="btn-premium btn-interactive" onClick={() => setVista('historial')} style={{ flex: 1, background: 'white', color: 'var(--color-primary)' }}>📚 Mi Historial</button>
+                <button className="btn-premium btn-interactive" onClick={() => setVista('inicio')} style={{ flex: 1, background: 'white', color: 'var(--color-primary)' }}>🏠 Inicio</button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      if (vista === 'actividad' && actividadActual) {
+        const preg = actividadActual.preguntas[actividadActual.preguntaIdx];
+        const Icono = actividadActual.icono;
+        return (
+          <div style={{ minHeight: '100vh', padding: '30px 20px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="app-card" style={{ maxWidth: '650px', width: '100%', padding: '40px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', marginBottom: '25px', gap: '20px' }}>
+                <div style={{ background: actividadActual.color, borderRadius: 'var(--radius-sm)', padding: '15px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', boxShadow: '0 4px 10px rgba(0,0,0,0.1)' }}>
+                  <Icono size={36} color="white" />
+                </div>
+                <div>
+                  <div style={{ fontSize: '26px', fontWeight: 'bold', color: 'var(--color-dark)' }}>{actividadActual.nombre}</div>
+                  <div style={{ fontSize: '14px', color: '#666', fontWeight: '500' }}>Pregunta {actividadActual.preguntaIdx + 1} de {actividadActual.preguntas.length}</div>
+                </div>
+              </div>
+              
+              <div className="progress-bar-container" style={{ marginBottom: '30px' }}>
+                <div className="progress-bar-fill" style={{ background: actividadActual.color, width: `${((actividadActual.preguntaIdx + 1) / actividadActual.preguntas.length) * 100}%` }} />
+              </div>
+              
+              <div style={{ fontSize: '28px', color: 'var(--color-dark)', marginBottom: '30px', textAlign: 'center', fontWeight: 'bold', lineHeight: '1.4' }}>{preg.pregunta}</div>
+              
+              {!feedback && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                  {preg.opciones.map((op, i) => (
+                    <button key={i} className="btn-premium btn-interactive" onClick={() => responder(op)} style={{ background: 'white', border: `3px solid ${actividadActual.color}`, color: 'var(--color-dark)', width: '100%', fontSize: '22px' }}>{op}</button>
+                  ))}
+                </div>
+              )}
+              
+              {feedback && (
+                <div className="app-card animate-bounce" style={{ background: feedback.tipo === 'correcto' ? '#E6F9EC' : '#FFF2F2', border: `3px solid ${feedback.tipo === 'correcto' ? '#52C41A' : '#FF6B6B'}`, padding: '30px', textAlign: 'center', marginBottom: '25px' }}>
+                  <div style={{ fontSize: '65px', marginBottom: '10px' }}>{feedback.tipo === 'correcto' ? '🎉' : '🤔'}</div>
+                  <div style={{ fontSize: '28px', fontWeight: 'bold', color: feedback.tipo === 'correcto' ? '#237804' : '#C41D7F', marginBottom: '12px' }}>{feedback.mensaje}</div>
+                  <div style={{ fontSize: '18px', color: '#444', marginBottom: '20px', fontWeight: '500' }}>💡 {feedback.detalle}</div>
+                  {feedback.opcionCorrecta && <div style={{ background: 'white', padding: '12px', borderRadius: 'var(--radius-sm)', marginBottom: '20px', fontSize: '16px', border: '1px solid rgba(0,0,0,0.08)', fontWeight: '600' }}>La respuesta era: <strong style={{ color: actividadActual.color }}>{feedback.opcionCorrecta}</strong></div>}
+                  <button className="btn-premium btn-interactive" onClick={siguientePregunta} style={{ background: actividadActual.color, color: 'white', fontSize: '20px', padding: '15px 50px' }}>Continuar →</button>
+                </div>
+              )}
+              
+              <div style={{ marginTop: '30px', textAlign: 'center' }}>
+                <button className="btn-premium btn-interactive" onClick={activarMicrofono} disabled={escuchando} style={{ background: escuchando ? '#FF6B6B' : 'var(--color-primary)', color: 'white', borderRadius: '50px', padding: '14px 28px', fontSize: '16px' }}>
+                  <Mic size={20} />{escuchando ? 'Escuchando...' : 'Tengo una duda'}
+                </button>
+                {respuestaUsuario && <div style={{ marginTop: '15px', padding: '15px', background: 'rgba(0,0,0,0.05)', borderRadius: 'var(--radius-sm)', fontSize: '15px', fontStyle: 'italic', fontWeight: '500' }}>Dijiste: "{respuestaUsuario}"</div>}
+              </div>
+              
+              <button className="btn-interactive" onClick={() => setVista('menu')} style={{ marginTop: '25px', background: 'transparent', border: 'none', color: '#666', cursor: 'pointer', fontSize: '16px', fontWeight: 'bold', width: '100%', textAlign: 'center' }}>← Volver al menú</button>
+            </div>
+          </div>
+        );
+      }
+
+      if (vista === 'completado') {
+        return (
+          <div style={{ minHeight: '100vh', padding: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className="app-card" style={{ maxWidth: '550px', width: '100%', padding: '50px', textAlign: 'center' }}>
+              <div className="floating-mascot" style={{ fontSize: '95px', marginBottom: '15px' }}>🏆</div>
+              <h1 style={{ fontSize: '38px', color: 'var(--color-dark)', marginBottom: '10px' }}>¡Lo lograste, Eliú!</h1>
+              <p style={{ fontSize: '20px', color: '#555', marginBottom: '30px', fontWeight: '500' }}>Terminaste {actividadActual.nombre}</p>
+              
+              <div style={{ background: 'linear-gradient(135deg, #FFFDF0 0%, #FFF5D1 100%)', borderRadius: 'var(--radius-md)', padding: '25px', marginBottom: '35px', border: '2px solid rgba(255, 217, 61, 0.4)' }}>
+                <div style={{ fontSize: '50px', marginBottom: '5px' }}>⭐</div>
+                <div style={{ fontSize: '28px', fontWeight: 'bold', color: 'var(--color-orange)' }}>+{actividadActual.preguntas.length * 10} estrellas</div>
+              </div>
+              
+              <button className="btn-premium btn-interactive" onClick={() => setVista('menu')} style={{ background: 'var(--color-primary)', color: 'white', width: '100%', fontSize: '20px', padding: '18px' }}>Continuar aprendiendo</button>
+            </div>
+          </div>
+        );
+      }
+
+      if (vista === 'historial') {
+        return (
+          <div style={{ minHeight: '100vh', padding: '30px 20px' }}>
+            <div className="app-card" style={{ maxWidth: '750px', margin: '0 auto', padding: '40px' }}>
+              <h1 style={{ fontSize: '32px', color: 'var(--color-dark)', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '12px' }}>📚 Tu historial, Eliú</h1>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '15px', marginBottom: '35px' }}>
+                <div style={{ background: '#FFFDF0', padding: '20px', borderRadius: 'var(--radius-md)', textAlign: 'center', border: '1px solid rgba(255,217,61,0.3)' }}>
+                  <Star size={36} color="var(--color-yellow)" fill="var(--color-yellow)" />
+                  <div style={{ fontSize: '32px', fontWeight: 'bold', color: 'var(--color-orange)', marginTop: '8px' }}>{estrellas}</div>
+                  <div style={{ fontSize: '14px', color: '#666', fontWeight: '600' }}>Estrellas</div>
+                </div>
+                <div style={{ background: '#FFF2F2', padding: '20px', borderRadius: 'var(--radius-md)', textAlign: 'center', border: '1px solid rgba(255,107,107,0.2)' }}>
+                  <Flame size={36} color="var(--color-orange)" fill="var(--color-orange)" />
+                  <div style={{ fontSize: '32px', fontWeight: 'bold', color: 'var(--color-orange)', marginTop: '8px' }}>{racha}</div>
+                  <div style={{ fontSize: '14px', color: '#666', fontWeight: '600' }}>Días de racha</div>
+                </div>
+                <div style={{ background: '#F0F9FF', padding: '20px', borderRadius: 'var(--radius-md)', textAlign: 'center', border: '1px solid rgba(78,205,196,0.3)' }}>
+                  <Trophy size={36} color="var(--color-teal)" fill="var(--color-teal)" />
+                  <div style={{ fontSize: '32px', fontWeight: 'bold', color: 'var(--color-teal)', marginTop: '8px' }}>{historial.filter(h => h.correcto).length}</div>
+                  <div style={{ fontSize: '14px', color: '#666', fontWeight: '600' }}>Aciertos</div>
+                </div>
+              </div>
+              
+              <h3 style={{ color: 'var(--color-dark)', fontSize: '22px', marginBottom: '20px' }}>Últimas actividades realizadas</h3>
+              
+              {historial.length === 0 ? (
+                <div style={{ textAlign: 'center', color: '#888', padding: '40px 20px', background: 'rgba(0,0,0,0.03)', borderRadius: 'var(--radius-md)', fontSize: '16px', fontWeight: '500' }}>Aún no tienes actividades registradas. ¡Comienza a explorar!</div>
+              ) : (
+                <div style={{ maxHeight: '350px', overflowY: 'auto', paddingRight: '5px' }}>
+                  {historial.slice(0, 15).map((r, i) => (
+                    <div key={i} className="btn-interactive" style={{ background: r.correcto ? '#EBFBEE' : '#FFF5F5', border: `1px solid ${r.correcto ? '#D3F9D8' : '#FFE3E3'}`, borderRadius: 'var(--radius-sm)', padding: '16px', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '15px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center' }}>
+                        {r.correcto ? <CheckCircle2 size={28} color="#2B8A3E" /> : <XCircle size={28} color="#C92A2A" />}
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: '17px', fontWeight: 'bold', color: 'var(--color-dark)' }}>{r.area}</div>
+                        <div style={{ fontSize: '13px', color: '#666', marginTop: '2px', fontWeight: '500' }}>{r.fecha} • {r.hora}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              
+              <button className="btn-premium btn-interactive" onClick={() => setVista('menu')} style={{ marginTop: '30px', background: 'var(--color-primary)', color: 'white', width: '100%', fontSize: '18px' }}>← Volver al menú</button>
+            </div>
+          </div>
+        );
+      }
+
+      return null;
+    }
+
+    // Renderizar la aplicación en el DOM
+    const rootElement = document.getElementById('root');
+    const root = ReactDOM.createRoot(rootElement);
+    root.render(<EliuBot />);
+  </script>
+</body>
+</html>
